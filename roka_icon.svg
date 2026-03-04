@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#111118"/>
+      <stop offset="100%" style="stop-color:#0a0a0f"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#c6f135;stop-opacity:0.3"/>
+      <stop offset="100%" style="stop-color:#c6f135;stop-opacity:0"/>
+    </linearGradient>
+    <filter id="shadow">
+      <feDropShadow dx="0" dy="0" stdDeviation="18" flood-color="#c6f135" flood-opacity="0.5"/>
+    </filter>
+    <filter id="glow-filter">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- Rounded square background -->
+  <rect width="512" height="512" rx="110" fill="url(#bg)"/>
+  
+  <!-- Subtle grid lines -->
+  <line x1="0" y1="170" x2="512" y2="170" stroke="#c6f135" stroke-width="0.5" opacity="0.08"/>
+  <line x1="0" y1="340" x2="512" y2="340" stroke="#c6f135" stroke-width="0.5" opacity="0.08"/>
+  <line x1="170" y1="0" x2="170" y2="512" stroke="#c6f135" stroke-width="0.5" opacity="0.08"/>
+  <line x1="340" y1="0" x2="340" y2="512" stroke="#c6f135" stroke-width="0.5" opacity="0.08"/>
+
+  <!-- Outer ring glow -->
+  <rect x="20" y="20" width="472" height="472" rx="95" fill="none" 
+        stroke="#c6f135" stroke-width="2" opacity="0.12"/>
+
+  <!-- Main R letter -->
+  <text x="255" y="355" 
+    font-family="'Arial Black', 'Impact', sans-serif"
+    font-size="320" 
+    font-weight="900"
+    fill="#c6f135"
+    text-anchor="middle"
+    filter="url(#shadow)">R</text>
+
+  <!-- Teal accent bar bottom -->
+  <rect x="80" y="420" width="352" height="14" rx="7" fill="#2de8c8" opacity="0.85"/>
+  
+  <!-- Small dots accent top right -->
+  <circle cx="420" cy="80" r="10" fill="#c6f135" opacity="0.6"/>
+  <circle cx="448" cy="80" r="6" fill="#c6f135" opacity="0.3"/>
+  <circle cx="420" cy="108" r="6" fill="#c6f135" opacity="0.3"/>
+</svg>
