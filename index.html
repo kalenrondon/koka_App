@@ -887,6 +887,64 @@ const ALL_TIPS = [
 
 let tipOffset = 0;
 
+/* ════════════════════════════════
+   PORTION CALCULATOR
+   Base recipe is for ~1 person at ~2000 kcal/day
+   Scale factor = user_kcal / 2000
+════════════════════════════════ */
+
+// Ingredients that we know how to parse grams/units from
+const ING_PARSE = [
+  // pattern, unit label
+  {r:/^(\d+(?:\.\d+)?)\s*g/i,       unit:'g'},
+  {r:/^(\d+(?:\.\d+)?)\s*kg/i,      unit:'kg', mult:1000},
+  {r:/^(\d+(?:\.\d+)?)\s*taza[s]?/i,  unit:'taza'},
+  {r:/^(\d+(?:\.\d+)?)\s*cda[s]?/i,   unit:'cda'},
+  {r:/^(\d+(?:\.\d+)?)\s*cdita[s]?/i, unit:'cdita'},
+  {r:/^(\d+(?:\.\d+)?)\s*(?:unidad|pieza|trozo|filete|presa|lata)/i, unit:'unid'},
+  {r:/^(\d+(?:\/\d+)?)\s*/,            unit:''},
+];
+
+function parseIngQty(ing){
+  // Try to extract leading number
+  const m = ing.match(/^([\d]+(?:[.,][\d]+)?(?:\/[\d]+)?)\s*/);
+  if(m){
+    let val = eval(m[1].replace(',','.'));
+    return { val, rest: ing.slice(m[0].length) };
+  }
+  // fractions like ½ ¼ ¾
+  const fracs = {'½':0.5,'¼':0.25,'¾':0.75,'⅓':0.33,'⅔':0.67};
+  for(const[sym,val] of Object.entries(fracs)){
+    if(ing.startsWith(sym)) return { val, rest: ing.slice(sym.length).trim() };
+  }
+  return null;
+}
+
+function scaledIngredient(ing, factor){
+  const parsed = parseIngQty(ing);
+  if(!parsed) return ing; // can't scale, return as-is
+  const newVal = parsed.val * factor;
+  // Format nicely
+  let display;
+  if(newVal < 0.3)       display = '¼';
+  else if(newVal < 0.65) display = '½';
+  else if(newVal < 0.9)  display = '¾';
+  else if(Number.isInteger(Math.round(newVal*4)/4 * 4)) display = Math.round(newVal*10)/10;
+  else display = Math.round(newVal*10)/10;
+  return display + ' ' + parsed.rest;
+}
+
+function getPortionFactor(userKcal){
+  const base = 2000;
+  return Math.round((userKcal / base) * 10) / 10;
+}
+
+function getPortionLabel(factor, name){
+  if(factor >= 1.3) return `${name} come más 💪`;
+  if(factor <= 0.75) return `${name} come menos 🌿`;
+  return `${name}`;
+}
+
 const ING_EMOJIS={
   huevo:'🥚',huevos:'🥚',pollo:'🍗',res:'🥩',carne:'🥩',pescado:'🐟',mojarra:'🐠',bagre:'🐟',
   atún:'🥫',atun:'🥫',sardina:'🥫',arroz:'🍚',papa:'🥔',yuca:'🌿',ñame:'🟤',
@@ -996,7 +1054,10 @@ let wUser = 'kalen';
 let soundOn = true;
 let shopChecked = {};
 let foodLog = [];
-let profiles = { kalen:{kcal:0}, rosa:{kcal:0} };
+let profiles = {
+  kalen:{ kcal:0, peso:85, alt:175, edad:28, obj:'deficit', prot:0, carbs:0, fat:0 },
+  rosa: { kcal:0, peso:65, alt:162, edad:26, obj:'mant',    prot:0, carbs:0, fat:0 }
+};
 let workout = null;
 let wTimer = null;
 
@@ -1088,13 +1149,19 @@ function renderOverview(){
   const week=WEEKS[curWeek%WEEKS.length];
   const grid=document.getElementById('week-overview');
   if(!grid) return;
+  const fKov = profiles.kalen.kcal > 0 ? getPortionFactor(profiles.kalen.kcal) : 1;
+  const fRov = profiles.rosa.kcal  > 0 ? getPortionFactor(profiles.rosa.kcal)  : 0.8;
   grid.innerHTML=DAYS_SHORT.map((d,i)=>{
     const day=week[i];
     const tot=day.D.k+day.A.k+day.C.k;
+    const cK=Math.round(tot*fKov);
+    const cR=Math.round(tot*fRov);
     return `<div class="ov-card" onclick="nav('recetas',null); setTimeout(()=>selectDay(${i}),100)">
       <div class="ov-day">${d}</div>
-      <div class="ov-kcal">${tot}</div>
-      <div class="ov-meal">kcal</div>
+      <div style="font-family:'Black Ops One';font-size:0.9rem;color:var(--lime);margin-top:4px">${cK}</div>
+      <div style="font-size:0.58rem;color:rgba(198,241,53,0.5);margin-bottom:3px">👨 kcal</div>
+      <div style="font-family:'Black Ops One';font-size:0.9rem;color:var(--pink)">${cR}</div>
+      <div style="font-size:0.58rem;color:rgba(240,62,122,0.5)">👩 kcal</div>
     </div>`;
   }).join('');
 }
@@ -1136,14 +1203,34 @@ function renderMeals(di){
   const totC=day.D.c+day.A.c+day.C.c;
   const totG=day.D.g+day.A.g+day.C.g;
 
+  const fK = profiles.kalen.kcal > 0 ? getPortionFactor(profiles.kalen.kcal) : 1;
+  const fR = profiles.rosa.kcal  > 0 ? getPortionFactor(profiles.rosa.kcal)  : 0.8;
+  const totKcalK = Math.round(tot * fK);
+  const totKcalR = Math.round(tot * fR);
+
   document.getElementById('meals-container').innerHTML=`
-    <div class="card" style="border-color:rgba(198,241,53,0.25);margin-bottom:12px">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-        <div style="font-family:'Black Ops One';font-size:1.1rem">Total: <span style="color:var(--lime)">${tot} kcal</span></div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <span class="pill pill-lime">💪 P: ${totP}g</span>
-          <span class="pill pill-amber">🌾 C: ${totC}g</span>
-          <span class="pill pill-teal">🥑 G: ${totG}g</span>
+    <div class="card" style="border-color:rgba(198,241,53,0.2);margin-bottom:12px">
+      <div style="font-family:'Black Ops One';font-size:0.95rem;color:var(--text);margin-bottom:12px">📊 CALORÍAS DEL DÍA</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div style="background:rgba(198,241,53,0.07);border:1px solid rgba(198,241,53,0.2);border-radius:14px;padding:12px;text-align:center">
+          <div style="font-size:0.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">👨 Kalen</div>
+          <div style="font-family:'Black Ops One';font-size:2rem;color:var(--lime);line-height:1">\${totKcalK}</div>
+          <div style="font-size:0.65rem;color:var(--text3);margin-bottom:6px">kcal totales</div>
+          <div style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap">
+            <span class="pill pill-lime" style="font-size:0.68rem;padding:2px 8px">P \${Math.round(totP*fK)}g</span>
+            <span class="pill pill-amber" style="font-size:0.68rem;padding:2px 8px">C \${Math.round(totC*fK)}g</span>
+            <span class="pill pill-teal" style="font-size:0.68rem;padding:2px 8px">G \${Math.round(totG*fK)}g</span>
+          </div>
+        </div>
+        <div style="background:rgba(240,62,122,0.07);border:1px solid rgba(240,62,122,0.2);border-radius:14px;padding:12px;text-align:center">
+          <div style="font-size:0.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">👩 Rosa</div>
+          <div style="font-family:'Black Ops One';font-size:2rem;color:var(--pink);line-height:1">\${totKcalR}</div>
+          <div style="font-size:0.65rem;color:var(--text3);margin-bottom:6px">kcal totales</div>
+          <div style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap">
+            <span class="pill pill-pink" style="font-size:0.68rem;padding:2px 8px">P \${Math.round(totP*fR)}g</span>
+            <span class="pill pill-amber" style="font-size:0.68rem;padding:2px 8px">C \${Math.round(totC*fR)}g</span>
+            <span class="pill pill-teal" style="font-size:0.68rem;padding:2px 8px">G \${Math.round(totG*fR)}g</span>
+          </div>
         </div>
       </div>
     </div>
@@ -1161,7 +1248,33 @@ const MEAL_META={
 
 function mealBlock(type, m, key, di){
   const meta = MEAL_META[type] || {emoji:'🍽️',color:'var(--text2)'};
-  const ingHtml = m.i.map(i=>`<span class="ing-chip"><span style="font-size:0.95rem">${getIngEmoji(i)}</span>${i}</span>`).join('');
+
+  // Portion factors based on each user's calories
+  const fK = profiles.kalen.kcal > 0 ? getPortionFactor(profiles.kalen.kcal) : 1;
+  const fR = profiles.rosa.kcal  > 0 ? getPortionFactor(profiles.rosa.kcal)  : 0.8;
+
+  // Calories per person
+  const calK = Math.round(m.k * fK);
+  const calR = Math.round(m.k * fR);
+
+  // Build dual-portion ingredient table
+  const ingTableRows = m.i.map(ing => {
+    const emoji = getIngEmoji(ing);
+    const ingK  = scaledIngredient(ing, fK);
+    const ingR  = scaledIngredient(ing, fR);
+    const same  = ingK === ingR;
+    return `<tr>
+      <td style="padding:7px 10px;font-size:0.9rem;width:28px">${emoji}</td>
+      <td style="padding:7px 6px;font-size:0.82rem;color:var(--text2);max-width:140px">${ing.replace(/^[\d½¼¾⅓⅔]+\s*/,'')}</td>
+      <td style="padding:7px 10px;text-align:center">
+        <span style="background:rgba(198,241,53,0.12);color:var(--lime);border:1px solid rgba(198,241,53,0.25);border-radius:8px;padding:3px 9px;font-size:0.78rem;font-weight:700;white-space:nowrap">${ingK}</span>
+      </td>
+      <td style="padding:7px 10px;text-align:center">
+        <span style="background:rgba(240,62,122,0.12);color:var(--pink);border:1px solid rgba(240,62,122,0.25);border-radius:8px;padding:3px 9px;font-size:0.78rem;font-weight:700;white-space:nowrap">${ingR}</span>
+      </td>
+    </tr>`;
+  }).join('');
+
   return `<div class="meal-block" id="mb-${key}-${di}">
     <div class="meal-header" onclick="toggleMealById('mb-${key}-${di}')">
       <div class="meal-header-left">
@@ -1173,17 +1286,49 @@ function mealBlock(type, m, key, di){
       </div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex-shrink:0">
         <div style="display:flex;gap:5px;flex-wrap:wrap">
-          <span class="pill pill-lime">🔥 ${m.k}</span>
-          <span class="pill pill-teal">💪 ${m.p}g</span>
+          <span class="pill pill-lime" title="Kalen">👨 ${calK} kcal</span>
+          <span class="pill pill-pink" title="Rosa">👩 ${calR} kcal</span>
         </div>
         <span class="meal-chevron" style="font-size:0.78rem;color:var(--text3);transition:transform 0.3s">▼</span>
       </div>
     </div>
     <div class="meal-body" style="display:none;padding:16px;border-top:1px solid var(--border)">
-      <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:2px;color:var(--text3);font-weight:700;margin-bottom:8px">🛒 Ingredientes</div>
-      <div class="ing-chips" style="margin-bottom:14px">${ingHtml}</div>
+
+      <!-- Dual portion table -->
+      <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:2px;color:var(--text3);font-weight:700;margin-bottom:10px">🛒 Ingredientes por persona</div>
+      <div style="overflow-x:auto;margin-bottom:16px">
+        <table style="width:100%;border-collapse:collapse;min-width:280px">
+          <thead>
+            <tr style="border-bottom:1px solid var(--border)">
+              <th style="padding:5px 10px;width:28px"></th>
+              <th style="padding:5px 6px;text-align:left;font-size:0.68rem;text-transform:uppercase;letter-spacing:1px;color:var(--text3);font-weight:700">Ingrediente</th>
+              <th style="padding:5px 10px;text-align:center;font-size:0.75rem;font-weight:800;color:var(--lime)">👨 Kalen</th>
+              <th style="padding:5px 10px;text-align:center;font-size:0.75rem;font-weight:800;color:var(--pink)">👩 Rosa</th>
+            </tr>
+          </thead>
+          <tbody>${ingTableRows}</tbody>
+        </table>
+      </div>
+
+      <!-- Calorie breakdown -->
+      <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
+        <div style="flex:1;min-width:120px;background:rgba(198,241,53,0.07);border:1px solid rgba(198,241,53,0.2);border-radius:12px;padding:10px;text-align:center">
+          <div style="font-size:0.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">👨 Kalen</div>
+          <div style="font-family:'Black Ops One',sans-serif;font-size:1.4rem;color:var(--lime)">${calK}</div>
+          <div style="font-size:0.65rem;color:var(--text3)">kcal · ${Math.round(m.p*fK)}g prot</div>
+        </div>
+        <div style="flex:1;min-width:120px;background:rgba(240,62,122,0.07);border:1px solid rgba(240,62,122,0.2);border-radius:12px;padding:10px;text-align:center">
+          <div style="font-size:0.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">👩 Rosa</div>
+          <div style="font-family:'Black Ops One',sans-serif;font-size:1.4rem;color:var(--pink)">${calR}</div>
+          <div style="font-size:0.65rem;color:var(--text3)">kcal · ${Math.round(m.p*fR)}g prot</div>
+        </div>
+      </div>
+
+      <!-- Steps -->
       <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:2px;color:var(--text3);font-weight:700;margin-bottom:8px">👨‍🍳 Preparación</div>
       <ol class="step-list">${m.s.map(s=>`<li>${s}</li>`).join('')}</ol>
+
+      <!-- Swap -->
       <div class="swap-box">
         <div class="swap-box-title">🔄 ¿Quieres cambiar algo?</div>
         <div class="swap-row">
@@ -1504,6 +1649,9 @@ function calcProfile(u){
   document.getElementById(`pc-${u}`).className=`profile-card ${u}-active`;
   beepSuccess();
   toast(`${u==='kalen'?'Kalen':'Rosa'} necesita ${tdee} kcal/día 🔥`);
+  // Re-render meals and overview to update portions
+  if(document.getElementById('sec-recetas').classList.contains('active')) renderMeals(curDay);
+  renderOverview();
 }
 
 /* ══════════════════════════════════════════
