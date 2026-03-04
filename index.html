@@ -167,19 +167,12 @@ body{
 
 /* ── PHRASE BANNER ── */
 .phrase-banner{
-  border-radius:18px; padding:22px 24px; margin-bottom:20px;
-  background: linear-gradient(135deg, #1a1f0a 0%, #0f1a15 100%);
-  border:1px solid rgba(198,241,53,0.25);
+  border-radius:14px; padding:16px 20px; margin-bottom:18px;
+  background: rgba(255,255,255,0.02);
+  border:1px solid rgba(255,255,255,0.07);
   position:relative; overflow:hidden;
-  transition:border-color 0.3s;
 }
-.phrase-banner::before{
-  content:''; position:absolute;
-  width:200px; height:200px; border-radius:50%;
-  background:radial-gradient(circle, rgba(198,241,53,0.12), transparent);
-  right:-40px; top:-60px;
-}
-.phrase-banner:hover{ border-color:rgba(198,241,53,0.5); }
+.phrase-banner::before{ display:none; }
 .phrase-emoji{ font-size:2rem; margin-bottom:8px; }
 .phrase-text{
   font-size:1.15rem; font-weight:800; line-height:1.4;
@@ -543,6 +536,7 @@ select.inp option{ background:var(--bg2); }
   .duo-grid, .cal-grid, .overview-grid{ grid-template-columns:1fr; }
   .cal-grid{ grid-template-columns:1fr 1fr; }
   .overview-grid{ grid-template-columns:repeat(4,1fr); }
+  #tips-grid{ grid-template-columns:1fr !important; }
 }
 </style>
 </head>
@@ -601,15 +595,15 @@ select.inp option{ background:var(--bg2); }
 
     <!-- ══ INICIO ══ -->
     <div class="section active" id="sec-inicio">
-      <div class="phrase-banner" onclick="newPhrase()" id="phrase-banner">
+      <div class="phrase-banner" id="phrase-banner">
         <div style="display:flex;align-items:flex-start;gap:14px;position:relative">
-          <div id="phrase-emoji" style="font-size:2.4rem;flex-shrink:0;line-height:1;margin-top:2px">💪</div>
+          <div id="phrase-emoji" style="font-size:1.6rem;flex-shrink:0;line-height:1;margin-top:2px;opacity:0.8">💪</div>
           <div style="flex:1">
-            <div style="font-size:0.62rem;text-transform:uppercase;letter-spacing:3px;color:var(--text3);font-weight:700;margin-bottom:5px">✦ Frase del momento</div>
-            <div id="phrase-text" style="font-size:1.1rem;font-weight:800;line-height:1.45;color:var(--lime)">Cargando tu dosis de motivación...</div>
+            <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:2px;color:var(--text3);font-weight:600;margin-bottom:4px;opacity:0.6">frase del día</div>
+            <div id="phrase-text" style="font-size:0.95rem;font-weight:600;line-height:1.5;color:var(--text)">Cargando tu dosis de motivación...</div>
             <div id="phrase-sub" style="font-size:0.78rem;color:var(--text3);margin-top:6px;font-style:italic"></div>
           </div>
-          <button onclick="newPhrase()" style="flex-shrink:0;background:rgba(198,241,53,0.1);border:1px solid rgba(198,241,53,0.25);color:var(--lime);border-radius:10px;padding:7px 12px;cursor:pointer;font-size:0.75rem;font-weight:700;font-family:Outfit,sans-serif;align-self:flex-start">↻ Nueva</button>
+          <button onclick="newPhrase()" style="flex-shrink:0;background:transparent;border:1px solid var(--border);color:var(--text3);border-radius:8px;padding:5px 10px;cursor:pointer;font-size:0.7rem;font-weight:600;font-family:Outfit,sans-serif;align-self:flex-start;transition:all 0.2s" onmouseover="this.style.color='var(--text)'" onmouseout="this.style.color='var(--text3)'">↻</button>
         </div>
       </div>
 
@@ -619,13 +613,11 @@ select.inp option{ background:var(--bg2); }
       </div>
 
       <div class="card">
-        <div class="card-title">🌴 Tips Barranquilla</div>
-        <div class="tip-row"><span class="tip-icon">🏪</span><span>En <strong>D1, Ara y Justo & Bueno</strong> encuentras lo más económico de la semana.</span></div>
-        <div class="tip-row"><span class="tip-icon">🥚</span><span>Los huevos son el sustituto universal — proteína barata y siempre disponible.</span></div>
-        <div class="tip-row"><span class="tip-icon">🐟</span><span><strong>Bagre, mojarra y bocachico</strong> del mercado son proteínas frescas y económicas.</span></div>
-        <div class="tip-row"><span class="tip-icon">🌿</span><span>Plátano hartón, ñame y yuca — los carbos locales que no fallan.</span></div>
-        <div class="tip-row"><span class="tip-icon">🥬</span><span>Las verduras del mercado del barrio salen más baratas que en el supermercado.</span></div>
-        <div class="tip-row"><span class="tip-icon">☀️</span><span>Hidratación clave en Barranquilla — mínimo <strong>2.5 litros de agua</strong> por día.</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+          <div class="card-title" style="margin:0">💡 Tips de Salud</div>
+          <button class="btn btn-ghost" style="font-size:0.75rem;padding:6px 12px" onclick="rotateTips()">↻ Más tips</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px" id="tips-grid"></div>
       </div>
     </div>
 
@@ -653,7 +645,7 @@ select.inp option{ background:var(--bg2); }
         <div class="card-title">🔄 ¿Te falta un ingrediente?</div>
         <p style="font-size:0.83rem;color:var(--text2);margin-bottom:12px">Dime qué no tienes y te doy opciones de cambio:</p>
         <div class="swap-row" style="margin-bottom:8px">
-          <input class="swap-inp" id="miss-inp" placeholder="Ej: pechuga de pollo, tomate...">
+          <input class="swap-inp" id="miss-inp" placeholder="Ej: pechuga de pollo, tomate..." onkeydown="if(event.key==='Enter')findSub()">
           <button class="swap-btn" onclick="findSub()">Buscar</button>
         </div>
         <div class="ai-result" id="sub-result"></div>
@@ -700,7 +692,7 @@ select.inp option{ background:var(--bg2); }
         <div class="card-title">📝 Registro de Hoy</div>
         <p style="font-size:0.82rem;color:var(--text2);margin-bottom:10px">Agrega lo que comiste y te cuento las calorías:</p>
         <div style="display:flex;gap:8px;margin-bottom:12px">
-          <input class="inp" id="food-inp" placeholder="Ej: 2 huevos, 1 plátano, arroz...">
+          <input class="inp" id="food-inp" placeholder="Ej: 2 huevos, 1 plátano, arroz..." onkeydown="if(event.key==='Enter')logFood()">
           <button class="btn btn-lime" onclick="logFood()" style="white-space:nowrap">+ Agregar</button>
         </div>
         <div id="food-log"></div>
@@ -909,7 +901,7 @@ function parseIngQty(ing){
   // Try to extract leading number
   const m = ing.match(/^([\d]+(?:[.,][\d]+)?(?:\/[\d]+)?)\s*/);
   if(m){
-    let val = eval(m[1].replace(',','.'));
+    let val = parseFloat(m[1].replace(',','.'));
     return { val, rest: ing.slice(m[0].length) };
   }
   // fractions like ½ ¼ ¾
@@ -926,12 +918,13 @@ function scaledIngredient(ing, factor){
   const newVal = parsed.val * factor;
   // Format nicely
   let display;
-  if(newVal < 0.3)       display = '¼';
-  else if(newVal < 0.65) display = '½';
-  else if(newVal < 0.9)  display = '¾';
-  else if(Number.isInteger(Math.round(newVal*4)/4 * 4)) display = Math.round(newVal*10)/10;
-  else display = Math.round(newVal*10)/10;
-  return display + ' ' + parsed.rest;
+  if(newVal < 0.2)       display = '¼';
+  else if(newVal < 0.6)  display = '½';
+  else if(newVal < 0.88) display = '¾';
+  else                   display = (Math.round(newVal*4)/4).toString().replace('.0','').replace('.25','¼').replace('.5','½').replace('.75','¾');
+  // clean up trailing space
+  const rest = parsed.rest.trim();
+  return rest ? display + ' ' + rest : display;
 }
 
 function getPortionFactor(userKcal){
@@ -1092,6 +1085,8 @@ function nav(sec, btn){
   document.getElementById('sec-'+sec).classList.add('active');
   document.querySelectorAll('.nav-item,.bn-item').forEach(b=>b.classList.remove('active'));
   if(btn) btn.classList.add('active');
+  // sync both sidebar and bottom nav
+  document.querySelectorAll(`.nav-item[onclick*="${sec}"],.bn-item[onclick*="${sec}"]`).forEach(b=>b.classList.add('active'));
   document.getElementById('topbar-title').textContent = SECTION_TITLES[sec]||sec;
   curSection = sec;
   if(sec==='inicio'){ renderOverview(); renderTips(); }
@@ -1214,22 +1209,22 @@ function renderMeals(di){
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <div style="background:rgba(198,241,53,0.07);border:1px solid rgba(198,241,53,0.2);border-radius:14px;padding:12px;text-align:center">
           <div style="font-size:0.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">👨 Kalen</div>
-          <div style="font-family:'Black Ops One';font-size:2rem;color:var(--lime);line-height:1">\${totKcalK}</div>
+          <div style="font-family:'Black Ops One';font-size:2rem;color:var(--lime);line-height:1">${totKcalK}</div>
           <div style="font-size:0.65rem;color:var(--text3);margin-bottom:6px">kcal totales</div>
           <div style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap">
-            <span class="pill pill-lime" style="font-size:0.68rem;padding:2px 8px">P \${Math.round(totP*fK)}g</span>
-            <span class="pill pill-amber" style="font-size:0.68rem;padding:2px 8px">C \${Math.round(totC*fK)}g</span>
-            <span class="pill pill-teal" style="font-size:0.68rem;padding:2px 8px">G \${Math.round(totG*fK)}g</span>
+            <span class="pill pill-lime" style="font-size:0.68rem;padding:2px 8px">P ${Math.round(totP*fK)}g</span>
+            <span class="pill pill-amber" style="font-size:0.68rem;padding:2px 8px">C ${Math.round(totC*fK)}g</span>
+            <span class="pill pill-teal" style="font-size:0.68rem;padding:2px 8px">G ${Math.round(totG*fK)}g</span>
           </div>
         </div>
         <div style="background:rgba(240,62,122,0.07);border:1px solid rgba(240,62,122,0.2);border-radius:14px;padding:12px;text-align:center">
           <div style="font-size:0.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">👩 Rosa</div>
-          <div style="font-family:'Black Ops One';font-size:2rem;color:var(--pink);line-height:1">\${totKcalR}</div>
+          <div style="font-family:'Black Ops One';font-size:2rem;color:var(--pink);line-height:1">${totKcalR}</div>
           <div style="font-size:0.65rem;color:var(--text3);margin-bottom:6px">kcal totales</div>
           <div style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap">
-            <span class="pill pill-pink" style="font-size:0.68rem;padding:2px 8px">P \${Math.round(totP*fR)}g</span>
-            <span class="pill pill-amber" style="font-size:0.68rem;padding:2px 8px">C \${Math.round(totC*fR)}g</span>
-            <span class="pill pill-teal" style="font-size:0.68rem;padding:2px 8px">G \${Math.round(totG*fR)}g</span>
+            <span class="pill pill-pink" style="font-size:0.68rem;padding:2px 8px">P ${Math.round(totP*fR)}g</span>
+            <span class="pill pill-amber" style="font-size:0.68rem;padding:2px 8px">C ${Math.round(totC*fR)}g</span>
+            <span class="pill pill-teal" style="font-size:0.68rem;padding:2px 8px">G ${Math.round(totG*fR)}g</span>
           </div>
         </div>
       </div>
